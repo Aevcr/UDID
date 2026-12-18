@@ -46,6 +46,9 @@ final class RootViewController: UIViewController {
 extension RootViewController: WKUIDelegate {
 
     /// 网页里点“选诊断包”时，弹出系统文件选择器。
+    /// 新版 SDK 将 WKOpenPanelParameters 标记为 iOS 18.4+，这里标注可用性以通过编译；
+    /// 该方法本身是 @objc 可选代理，低版本系统运行时仍会正常回调。
+    @available(iOS 18.4, *)
     func webView(_ webView: WKWebView,
                  runOpenPanelWith parameters: WKOpenPanelParameters,
                  initiatedByFrame frame: WKFrameInfo,

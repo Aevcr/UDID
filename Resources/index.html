@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="format-detection" content="telephone=no">
+<meta name="theme-color" content="#eef4ff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="北极定制">
+<meta name="description" content="iPhone 诊断包本机解析，三步读出设备 UDID，全程本地完成，文件不上传。">
+<title>北极定制 · UDID 查询</title>
+<style>
+  :root{
+    color-scheme:light;
+    --bg:#f2f6ff; --text:#0f1a2b; --sub:#5b6b85; --dim:#8494ad;
+    --line:rgba(16,40,90,.10); --line-2:rgba(16,40,90,.17);
+    --ice:#0ea5e9; --blue:#3b7bff; --blue-2:#2f6bff; --violet:#7c5cff; --green:#0f9d63; --red:#d93a3a;
+    --mono:ui-monospace,SFMono-Regular,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;background:var(--bg);color:var(--text);overflow-x:hidden;
+    font:16px/1.65 -apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+    -webkit-font-smoothing:antialiased;padding:0 16px calc(38px + env(safe-area-inset-bottom));
+  }
+  /* ===== 背景：干净浅色渐变 ===== */
+  .aurora{position:fixed;inset:0;z-index:-2;pointer-events:none;overflow:hidden;
+    box-shadow:inset 0 0 30vw 12vw rgba(255,255,255,.85);
+    background:
+      radial-gradient(120% 58% at 50% -14%,rgba(122,162,255,.30),rgba(122,162,255,0) 62%),
+      radial-gradient(64% 40% at 90% 3%,rgba(176,150,255,.20),rgba(176,150,255,0) 58%),
+      radial-gradient(58% 38% at 6% 0%,rgba(126,222,255,.24),rgba(126,222,255,0) 56%),
+      linear-gradient(168deg,#ffffff 0%,#f6f9ff 26%,#eff5ff 62%,#e9f0fd 100%);
+  }
+  /* 顶部柔和顶光 */
+  .aurora::before{content:"";position:absolute;left:-25%;right:-25%;top:-300px;height:560px;
+    background:radial-gradient(50% 100% at 50% 100%,rgba(255,255,255,.95),rgba(255,255,255,0) 72%);
+    filter:blur(6px)}
+  .aurora i{position:absolute;display:block;border-radius:50%;filter:blur(90px);opacity:.30;animation:drift 26s ease-in-out infinite}
+  .aurora i:nth-child(1){width:340px;height:340px;left:-110px;top:140px;background:#9dc0ff}
+  .aurora i:nth-child(2){width:290px;height:290px;right:-100px;top:360px;background:#c3b0ff;animation-delay:-8s;opacity:.26}
+  .aurora i:nth-child(3){width:260px;height:260px;left:40%;top:-90px;background:#a6e8f7;animation-delay:-15s;opacity:.30}
+  .aurora::after{content:"";position:absolute;inset:0;opacity:.5;
+    background-image:radial-gradient(rgba(120,150,210,.16) 1px,transparent 1px);background-size:58px 58px;
+    -webkit-mask-image:linear-gradient(180deg,#000,transparent 58%);mask-image:linear-gradient(180deg,#000,transparent 58%);
+  }
+  @keyframes drift{0%,100%{transform:translate3d(0,0,0) scale(1)}50%{transform:translate3d(24px,-26px,0) scale(1.12)}}
+
+  .wrap{max-width:660px;margin:0 auto}
+
+  /* ===== 顶栏 ===== */
+  .topbar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 0 4px}
+  .brand{display:flex;align-items:center;gap:11px;min-width:0}
+  .logo{width:42px;height:42px;flex:0 0 42px;border-radius:14px;display:block;padding:3px;
+    background:linear-gradient(150deg,#4f86ff,#7ee8ff);
+    box-shadow:0 10px 22px rgba(47,107,255,.28),inset 0 0 0 1px rgba(255,255,255,.55)}
+  .logo .mark{display:block;width:100%;height:100%;object-fit:cover;border-radius:11px;background:#eef4ff}
+  .btxt b{display:block;font-size:15.5px;font-weight:750;letter-spacing:.4px;line-height:1.3;color:#0f1a2b}
+  .btxt i{display:block;font-style:normal;font-size:10px;letter-spacing:2.4px;color:var(--dim);margin-top:2px}
+  .pill{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;font-size:11.5px;color:#2b4a7a;
+    background:rgba(255,255,255,.86);border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+    box-shadow:0 6px 18px rgba(23,54,120,.07);
+    -webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+  .pill .dot{width:6px;height:6px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px rgba(15,157,99,.14);animation:pulse 2.4s ease-in-out infinite}
+  @keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(.82)}}
+
+  /* ===== Hero ===== */
+  .hero{text-align:center;padding:26px 2px 24px}
+  .kicker{display:inline-flex;align-items:center;gap:8px;font-size:10.5px;letter-spacing:2.6px;color:#2f6bff;text-transform:uppercase;
+    border:1px solid rgba(47,107,255,.18);background:rgba(47,107,255,.06);border-radius:999px;padding:5px 12px}
+  h1{font-size:clamp(24px,7.4vw,29px);line-height:1.32;letter-spacing:-.7px;margin:14px 0 12px;font-weight:800;color:#0d1a2e}
+  h1 .grad{background:linear-gradient(96deg,#2f6bff 0%,#6d5cff 52%,#0ea5e9 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .sub{color:var(--sub);font-size:14px;margin:0 auto;max-width:430px;line-height:1.75}
+  .badges{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:16px}
+  .badge{font-size:12px;color:#33507e;background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:999px;padding:5px 11px;display:inline-flex;align-items:center;gap:5px;
+    box-shadow:0 4px 14px rgba(23,54,120,.05)}
+  .badge b{color:#2f6bff;font-weight:700}
+
+  /* ===== 主卡片 ===== */
+  .card{position:relative;border-radius:26px;padding:16px;
+    background:linear-gradient(180deg,rgba(255,255,255,.96),rgba(255,255,255,.82));
+    border:1px solid rgba(16,40,90,.08);
+    -webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px);
+    box-shadow:0 24px 60px rgba(23,54,120,.12),inset 0 1px 0 rgba(255,255,255,.9)}
+  .card::before{content:"";position:absolute;left:14%;right:14%;top:-1px;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(120,160,255,.85),transparent)}
+
+  #drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;
+    cursor:pointer;user-select:none;padding:32px 18px;border-radius:19px;
+    border:1.5px dashed rgba(47,107,255,.30);
+    background:radial-gradient(130% 130% at 50% 0%,rgba(47,107,255,.075),rgba(255,255,255,.5) 70%);
+    transition:border-color .18s,background .18s,box-shadow .18s,transform .18s}
+  #drop:active{transform:scale(.994)}
+  #drop.on{border-color:var(--blue);background:rgba(47,107,255,.10);box-shadow:0 0 0 4px rgba(47,107,255,.10)}
+  #drop.busy{cursor:progress;opacity:.72}
+  .dicon{width:58px;height:58px;border-radius:19px;display:grid;place-items:center;margin-bottom:2px;
+    background:linear-gradient(152deg,rgba(47,107,255,.14),rgba(126,222,255,.16));
+    border:1px solid rgba(47,107,255,.20);box-shadow:0 12px 26px rgba(47,107,255,.16)}
+  .drop-t{font-size:16.5px;font-weight:700;letter-spacing:-.2px;color:#12213a}
+  .drop-s{font-size:12.5px;color:var(--sub);line-height:1.85;max-width:400px}
+  .drop-s em{font-style:normal;font-family:var(--mono);background:rgba(47,107,255,.09);border:1px solid rgba(47,107,255,.16);
+    color:#1f4bb8;padding:1px 5px;border-radius:6px;font-size:11.5px}
+
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:14px;
+    padding:13px 18px;font-size:15px;font-weight:700;font-family:inherit;
+    background:linear-gradient(135deg,#4f86ff,#2f6bff);color:#fff;cursor:pointer;
+    box-shadow:0 12px 24px rgba(47,107,255,.28);transition:transform .14s,filter .14s}
+  .btn:active{transform:scale(.985);filter:brightness(1.06)}
+  .btn.ghost{background:#fff;color:#2b4a7a;box-shadow:0 6px 16px rgba(23,54,120,.08);border:1px solid var(--line-2)}
+
+  #prog{display:none;margin-top:15px}
+  #prog.on{display:block}
+  .pbar{height:6px;border-radius:99px;background:rgba(16,40,90,.09);overflow:hidden}
+  .pbar>i{display:block;height:100%;width:38%;border-radius:99px;
+    background:linear-gradient(90deg,#7ee8ff,#3b7bff,#7c5cff);box-shadow:0 0 12px rgba(59,123,255,.45);
+    animation:slide 1.2s ease-in-out infinite}
+  @keyframes slide{0%{margin-left:-38%}100%{margin-left:100%}}
+  .ptxt{font-size:12.5px;color:var(--sub);margin-top:9px;font-family:var(--mono);letter-spacing:-.2px}
+
+  #res{display:none;margin-top:15px}
+  #res.on{display:block}
+  .ok-h{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--green);margin-bottom:10px}
+  .ok-h svg{flex:0 0 auto}
+  .udid{font-family:var(--mono);font-size:19px;font-weight:700;letter-spacing:.5px;word-break:break-all;text-align:center;
+    color:#123a78;background:linear-gradient(180deg,#eef5ff,#e4efff);
+    border:1px solid rgba(47,107,255,.22);border-radius:16px;padding:16px 14px;
+    user-select:all;-webkit-user-select:all;box-shadow:inset 0 1px 0 #fff,0 10px 24px rgba(47,107,255,.08)}
+  .meta{margin-top:11px;font-size:12.5px;color:var(--sub);display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:center}
+  .meta b{color:#1d3a6b;font-family:var(--mono);font-weight:600}
+  .acts{display:flex;gap:10px;margin-top:14px}
+  .acts .btn{flex:1}
+
+  #err{display:none;margin-top:15px;background:#fff2f2;border:1px solid #f7cfcf;
+    color:#c8323a;border-radius:14px;padding:12px 14px;font-size:13.5px;line-height:1.7}
+  #err.on{display:block}
+  #err p{margin:0}
+  #err p+p{margin-top:6px;color:#a05a5a;font-size:12.5px}
+  #err .rep{margin-top:10px;border:1px solid rgba(200,50,58,.30);background:transparent;color:inherit;
+    border-radius:9px;padding:6px 11px;font-size:12px;cursor:pointer;opacity:.9}
+
+  .wx{display:flex;gap:10px;align-items:flex-start;margin-top:14px;padding:12px 14px;border-radius:14px;font-size:13px;line-height:1.7;
+    background:#fff8e8;border:1px solid #ffe0a8;color:#8a5c12}
+  .wx[hidden]{display:none}
+
+  /* ===== 三步小条 ===== */
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:9px;margin-top:14px}
+  .step{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:16px;padding:13px 8px;text-align:center;
+    box-shadow:0 8px 20px rgba(23,54,120,.06)}
+  .step .n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:8px;font-size:11.5px;font-weight:800;
+    color:#fff;background:linear-gradient(150deg,#4f86ff,#2f6bff);margin-bottom:7px}
+  .step b{display:block;font-size:12.5px;font-weight:700;letter-spacing:-.2px;color:#16243c}
+  .step span{display:block;font-size:11px;color:var(--dim);margin-top:3px;line-height:1.5}
+
+  /* ===== 能力卡片 ===== */
+  .feats{display:grid;grid-template-columns:repeat(auto-fit,minmax(148px,1fr));gap:10px;margin-top:10px}
+  .feat{display:flex;gap:10px;align-items:flex-start;background:rgba(255,255,255,.9);border:1px solid var(--line);
+    border-radius:16px;padding:13px 13px;box-shadow:0 8px 20px rgba(23,54,120,.05)}
+  .feat .fi{flex:0 0 30px;width:30px;height:30px;border-radius:10px;display:grid;place-items:center;
+    background:rgba(47,107,255,.09);border:1px solid rgba(47,107,255,.16)}
+  .feat b{display:block;font-size:12.8px;font-weight:700;line-height:1.4;color:#16243c}
+  .feat span{display:block;font-size:11px;color:var(--dim);line-height:1.6;margin-top:2px}
+
+  /* ===== 折叠面板 ===== */
+  details{margin-top:11px;border-radius:18px;overflow:hidden;background:rgba(255,255,255,.92);
+    border:1px solid var(--line);box-shadow:0 8px 22px rgba(23,54,120,.06)}
+  summary{cursor:pointer;list-style:none;padding:15px 16px;font-weight:700;font-size:14.5px;display:flex;align-items:center;gap:9px;color:#16243c}
+  summary::-webkit-details-marker{display:none}
+  summary .sic{width:24px;height:24px;flex:0 0 24px;border-radius:8px;display:grid;place-items:center;
+    background:rgba(47,107,255,.09);border:1px solid rgba(47,107,255,.16);font-size:13px}
+  summary .chev{margin-left:auto;flex:0 0 auto;color:var(--dim);transition:transform .22s}
+  details[open] summary .chev{transform:rotate(180deg)}
+  .dbody{padding:0 16px 16px}
+  details p,details li{font-size:13.4px;color:#42506a;line-height:1.78}
+  details ol,details ul{margin:8px 0;padding-left:19px}
+  details ol li{margin:6px 0}
+  code{font-family:var(--mono);font-size:12.3px;background:#eef4ff;border:1px solid rgba(47,107,255,.16);
+    color:#1f4bb8;padding:1px 6px;border-radius:6px}
+
+  /* 引导步骤 */
+  .gstep{position:relative;padding-left:34px;margin-top:18px}
+  .gstep::before{content:"";position:absolute;left:11px;top:30px;bottom:-16px;width:1px;
+    background:linear-gradient(180deg,rgba(47,107,255,.35),rgba(47,107,255,.02))}
+  .gstep:last-child::before{display:none}
+  .gnum{position:absolute;left:0;top:0;width:23px;height:23px;border-radius:50%;display:grid;place-items:center;
+    font-size:12px;font-weight:800;color:#fff;background:linear-gradient(150deg,#4f86ff,#2f6bff);
+    box-shadow:0 0 0 4px rgba(47,107,255,.10)}
+  .gstep h4{margin:0 0 6px;font-size:14px;font-weight:750;line-height:1.45;color:#16243c}
+  .gstep ol{padding-left:17px;margin:8px 0 0}
+  .gstep li{margin:7px 0}
+  .gstep p{margin:8px 0 0}
+  .hint{font-size:12.2px!important;color:#5b6b85!important;background:rgba(47,107,255,.045);border-left:2px solid rgba(47,107,255,.3);
+    border-radius:0 10px 10px 0;padding:8px 11px;line-height:1.7!important}
+
+  /* ===== 顶栏按钮 ===== */
+  .acts-top{display:flex;gap:8px;align-items:center}
+  .iconbtn{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);
+    background:rgba(255,255,255,.92);color:#2b4a7a;font:inherit;font-size:12px;font-weight:650;
+    border-radius:999px;padding:7px 11px;cursor:pointer;box-shadow:0 6px 16px rgba(23,54,120,.07)}
+  .iconbtn:active{transform:scale(.97)}
+  .iconbtn svg{display:block}
+
+  /* ===== 设置抽屉 ===== */
+  .mask{position:fixed;inset:0;background:rgba(10,20,40,.42);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+    opacity:0;pointer-events:none;transition:opacity .2s;z-index:60}
+  .mask.on{opacity:1;pointer-events:auto}
+  .drawer{position:fixed;top:0;right:0;height:100%;width:min(88vw,360px);z-index:70;transform:translateX(102%);
+    transition:transform .28s cubic-bezier(.22,.7,.25,1);overflow-y:auto;
+    background:rgba(255,255,255,.985);border-left:1px solid var(--line);box-shadow:-20px 0 60px rgba(10,25,60,.18);
+    padding:18px 16px calc(24px + env(safe-area-inset-bottom))}
+  .drawer.open{transform:translateX(0)}
+  .dhead{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+  .dhead b{font-size:16px}
+  .dclose{width:30px;height:30px;border-radius:50%;border:1px solid var(--line);background:#fff;
+    font-size:18px;line-height:1;color:#5b6b85;cursor:pointer}
+  .dsec{margin-top:16px}
+  .dt{font-size:11.5px;color:var(--dim);letter-spacing:1px;margin-bottom:8px}
+  .seg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;background:rgba(16,40,90,.05);border-radius:12px;padding:4px}
+  .seg button{border:0;background:transparent;font:inherit;font-size:12.5px;font-weight:650;color:#4a5c7a;
+    padding:9px 4px;border-radius:9px;cursor:pointer}
+  .seg button.on{background:#fff;color:#12386e;box-shadow:0 4px 12px rgba(23,54,120,.12)}
+  .langs{display:grid;grid-template-columns:1fr;gap:6px}
+  .langs button{border:1px solid var(--line);background:#fff;font:inherit;font-size:13px;font-weight:650;
+    color:#2b4a7a;padding:11px 12px;border-radius:12px;text-align:left;cursor:pointer}
+  .langs button.on{border-color:rgba(47,107,255,.45);background:rgba(47,107,255,.07);color:#1f4bb8}
+  .dnote{font-size:11px;color:var(--dim);margin:8px 0 0;line-height:1.6}
+  .about p{font-size:12.4px;color:#42506a;line-height:1.78;margin:8px 0}
+  .about b{color:#16243c}
+
+  /* ===== 深色模式 ===== */
+  html[data-theme="dark"]{color-scheme:dark;
+    --bg:#0a0f1a;--text:#e8f0ff;--sub:#98a9c6;--dim:#7b8cae;
+    --line:rgba(255,255,255,.10);--line-2:rgba(255,255,255,.18)}
+  html[data-theme="dark"] body{background:#0a0f1a;color:var(--text)}
+  html[data-theme="dark"] .aurora{box-shadow:inset 0 0 26vw 10vw rgba(2,4,9,.72);
+    background:
+      radial-gradient(120% 58% at 50% -16%,rgba(84,118,222,.32),rgba(84,118,222,0) 64%),
+      radial-gradient(64% 40% at 88% 4%,rgba(148,126,255,.20),rgba(148,126,255,0) 60%),
+      radial-gradient(58% 38% at 8% 0%,rgba(86,196,255,.16),rgba(86,196,255,0) 58%),
+      linear-gradient(168deg,#0c1322 0%,#091120 26%,#060a14 60%,#04060b 100%)}
+  html[data-theme="dark"] .aurora::before{background:radial-gradient(50% 100% at 50% 100%,rgba(170,198,255,.20),rgba(170,198,255,0) 72%)}
+  html[data-theme="dark"] .aurora i{opacity:.30}
+  html[data-theme="dark"] .aurora i:nth-child(1){background:#2f5df0}
+  html[data-theme="dark"] .aurora i:nth-child(2){background:#6d5cf6}
+  html[data-theme="dark"] .aurora i:nth-child(3){background:#1fb6d8}
+  html[data-theme="dark"] .aurora::after{opacity:.05;background-image:radial-gradient(rgba(255,255,255,.9) 1px,transparent 1px)}
+  html[data-theme="dark"] h1,html[data-theme="dark"] .btxt b,html[data-theme="dark"] .drop-t,
+  html[data-theme="dark"] .step b,html[data-theme="dark"] .feat b,html[data-theme="dark"] .gstep h4,
+  html[data-theme="dark"] summary{color:#eaf2ff}
+  html[data-theme="dark"] .kicker{color:#9dc0ff;border-color:rgba(126,232,255,.22);background:rgba(126,232,255,.07)}
+  html[data-theme="dark"] .badge,html[data-theme="dark"] .iconbtn{color:#c8d9ff;background:rgba(255,255,255,.07);border-color:var(--line);box-shadow:none}
+  html[data-theme="dark"] .card{background:linear-gradient(180deg,rgba(255,255,255,.085),rgba(255,255,255,.03));
+    border-color:var(--line);box-shadow:0 30px 70px rgba(3,8,20,.6),inset 0 1px 0 rgba(255,255,255,.08)}
+  html[data-theme="dark"] #drop{border-color:rgba(126,232,255,.32);background:radial-gradient(130% 130% at 50% 0%,rgba(79,134,255,.20),rgba(255,255,255,.015) 70%)}
+  html[data-theme="dark"] .dicon{background:linear-gradient(152deg,rgba(126,232,255,.26),rgba(79,134,255,.16));border-color:rgba(126,232,255,.34)}
+  html[data-theme="dark"] .drop-s em{background:rgba(126,232,255,.13);border-color:rgba(126,232,255,.2);color:#cbe9ff}
+  html[data-theme="dark"] .btn.ghost{background:rgba(255,255,255,.07);color:#d8e5ff;border-color:var(--line-2);box-shadow:none}
+  html[data-theme="dark"] .pbar{background:rgba(255,255,255,.09)}
+  html[data-theme="dark"] .udid{color:#dcf0ff;background:linear-gradient(180deg,rgba(79,134,255,.20),rgba(126,232,255,.06));
+    border-color:rgba(126,232,255,.32);box-shadow:inset 0 0 34px rgba(79,134,255,.14)}
+  html[data-theme="dark"] .meta b{color:#d4e3ff}
+  html[data-theme="dark"] #err{background:rgba(255,107,107,.10);border-color:rgba(255,107,107,.30);color:#ffb4b4}
+  html[data-theme="dark"] #err p+p{color:#e39a9a}
+  html[data-theme="dark"] .wx{background:rgba(255,196,80,.10);border-color:rgba(255,196,80,.30);color:#ffd9a2}
+  html[data-theme="dark"] .step,html[data-theme="dark"] .feat{background:rgba(255,255,255,.045);border-color:var(--line);box-shadow:none}
+  html[data-theme="dark"] .feat .fi{background:rgba(126,232,255,.12);border-color:rgba(126,232,255,.22)}
+  html[data-theme="dark"] details{background:linear-gradient(180deg,rgba(255,255,255,.055),rgba(255,255,255,.022));
+    border-color:var(--line);box-shadow:none}
+  html[data-theme="dark"] details p,html[data-theme="dark"] details li{color:#b8c8e4}
+  html[data-theme="dark"] summary .sic{background:rgba(126,232,255,.12);border-color:rgba(126,232,255,.2)}
+  html[data-theme="dark"] code{background:rgba(126,232,255,.12);border-color:rgba(126,232,255,.18);color:#c9e9ff}
+  html[data-theme="dark"] .hint{color:#8fa3c6!important;background:rgba(255,255,255,.035);border-left-color:rgba(126,232,255,.3)}
+  html[data-theme="dark"] .vcard{color:#a9f3cf;background:rgba(60,224,164,.08);border-color:rgba(60,224,164,.22)}
+  html[data-theme="dark"] .vcard small{color:#7f93b5}
+  html[data-theme="dark"] footer{color:#6d7e9e}
+  html[data-theme="dark"] footer b{color:#a9bcdc}
+  html[data-theme="dark"] .drawer{background:#0d1524;border-left-color:var(--line)}
+  html[data-theme="dark"] .dhead b{color:#eaf2ff}
+  html[data-theme="dark"] .dclose{background:rgba(255,255,255,.08);color:#c8d9ff;border-color:var(--line)}
+  html[data-theme="dark"] .seg{background:rgba(255,255,255,.06)}
+  html[data-theme="dark"] .seg button{color:#a9bcdc}
+  html[data-theme="dark"] .seg button.on{background:rgba(255,255,255,.12);color:#eaf2ff}
+  html[data-theme="dark"] .langs button{background:rgba(255,255,255,.05);color:#c8d9ff;border-color:var(--line)}
+  html[data-theme="dark"] .langs button.on{background:rgba(79,134,255,.18);border-color:rgba(79,134,255,.45);color:#dce9ff}
+  html[data-theme="dark"] .about p{color:#b8c8e4}
+  html[data-theme="dark"] .about b{color:#eaf2ff}
+
+  /* ===== 页脚 ===== */
+  .vcard{margin-top:12px;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.7;
+    color:#0a6b45;background:#eafaf2;border:1px solid rgba(15,157,99,.22);text-align:left}
+  .vcard b{color:#08492f;font-weight:650}
+  .vcard small{display:block;color:#6f8299;font-size:11px;margin-top:4px;line-height:1.6;word-break:break-all}
+  footer{text-align:center;color:#93a1b6;font-size:11.5px;margin-top:24px;line-height:1.9}
+  footer .fline{width:44px;height:1px;margin:0 auto 14px;background:linear-gradient(90deg,transparent,rgba(47,107,255,.45),transparent)}
+  footer b{color:#5c7295;font-weight:600}
+
+  /* ===== 入场动效 ===== */
+  @keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+  .rv{animation:up .6s cubic-bezier(.22,.7,.25,1) both}
+  .d1{animation-delay:.04s}.d2{animation-delay:.10s}.d3{animation-delay:.16s}
+  .d4{animation-delay:.22s}.d5{animation-delay:.28s}.d6{animation-delay:.34s}
+  @media (prefers-reduced-motion:reduce){
+    *{animation:none!important;transition:none!important}
+  }
+  @media (max-width:430px){
+    .feats{grid-template-columns:1fr 1fr}
+    .feat:last-child{grid-column:1 / -1}
+    .feat span span{font-size:11.5px}
+  }
+  @media (max-width:360px){
+    .btxt i{display:none}
+    .steps{gap:7px}
+    .step{padding:12px 5px}
+    .step b{font-size:11.5px}
+    .dbody{padding:0 13px 14px}
+    summary{padding:14px;font-size:14px}
+  }
+</style>
+</head>
+<body>
+<div class="aurora"><i></i><i></i><i></i></div>
+
+<div class="wrap">
+  <nav class="topbar rv d1">
+    <div class="brand">
+      <span class="logo"><img class="mark" src="data:image/png;base64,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" width="42" height="42" alt="北极定制"></span>
+      <span class="btxt"><b>北极定制</b><i>POLAR DEVICE TOOL</i></span>
+    </div>
+    <div class="acts-top">
+      <button class="iconbtn" id="btnLang" type="button" aria-label="Language">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.6 2.6 4 5.6 4 9s-1.4 6.4-4 9c-2.6-2.6-4-5.6-4-9s1.4-6.4 4-9z"/></svg>
+        <span id="langLabel">中文</span>
+      </button>
+      <button class="iconbtn" id="btnSet" type="button" aria-label="Settings">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.9 1.2V21a2 2 0 1 1-4 0v-.1A1.7 1.7 0 0 0 7 19.4a1.7 1.7 0 0 0-2 .3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3 14a1.7 1.7 0 0 0-1.6-1H1.3a2 2 0 1 1 0-4h.1A1.7 1.7 0 0 0 3 7.3a1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H8a1.7 1.7 0 0 0 1-1.6V1.3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V8a1.7 1.7 0 0 0 1.6 1h.1a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1z"/></svg>
+        <span id="setLabel">设置</span>
+      </button>
+    </div>
+  </nav>
+
+  <header class="hero rv d2" id="heroBox">
+    <span class="kicker">iOS · UDID LOCAL PARSE</span>
+    <h1>不用电脑<br><span class="grad">三步读出设备 UDID</span></h1>
+    <p class="sub">把 iPhone 的诊断包丢进来，浏览器本地解压读取，几秒钟给出设备 UDID。文件全程留在你的手机里，不上传、不留存。</p>
+    <div class="badges">
+      <span class="badge">文件不上传</span>
+      <span class="badge"><b>100%</b> 本地解析</span>
+      <span class="badge">断网也能用</span>
+    </div>
+  </header>
+
+  <div class="wx" id="wxTip" hidden>
+    <span>⚠️</span>
+    <span id="wxText">当前是微信/QQ 内置浏览器，选文件会失败。请点右上角「···」→「在浏览器打开」，再用 Safari 或 Chrome 打开本页。</span>
+  </div>
+
+  <section class="card rv d3">
+    <div id="drop">
+      <div class="dicon">
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16.5V4.5"/><path d="M7 9.5l5-5 5 5"/><path d="M4.5 16v2.5a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2V16"/>
+        </svg>
+      </div>
+      <div class="drop-t" id="dropT">点这里选诊断包</div>
+      <div class="drop-s" id="dropS">选 <em>sysdiagnose_....tar.gz</em>（一般 30~200MB）<br>电脑上也可以直接把文件拖进来</div>
+    </div>
+    <input id="file" type="file" hidden>
+
+    <div id="prog">
+      <div class="pbar"><i></i></div>
+      <div class="ptxt" id="ptxt">准备中…</div>
+    </div>
+
+    <div id="res">
+      <div class="ok-h">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#3ce0a4" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6.5L9.5 17 4 11.5"/></svg>
+        <span id="okTitle">已读出 UDID</span>
+      </div>
+      <div class="udid" id="udid"></div>
+      <div class="meta" id="meta"></div>
+      <div class="vcard" id="verify" hidden></div>
+      <div class="acts">
+        <button class="btn" id="copy">复制 UDID</button>
+        <button class="btn ghost" id="again">再读一台</button>
+      </div>
+    </div>
+
+    <div id="err"></div>
+  </section>
+
+  <div class="steps rv d4" id="stepsBox">
+    <div class="step"><span class="n">1</span><b>导诊断包</b><span>悬浮球取包</span></div>
+    <div class="step"><span class="n">2</span><b>本机解析</b><span>不联网解压</span></div>
+    <div class="step"><span class="n">3</span><b>拿到 UDID</b><span>一键复制</span></div>
+  </div>
+
+  <div class="feats rv d5" id="featsBox">
+    <div class="feat">
+      <span class="fi">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3.5v5.2c0 4.4-3 8.2-7.5 9.3-4.5-1.1-7.5-4.9-7.5-9.3V6.5z"/></svg>
+      </span>
+      <span><b>零上传</b><span>不经过任何服务器，数据不出本机</span></span>
+    </div>
+    <div class="feat">
+      <span class="fi">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16.5a5 5 0 0 1 4 0"/><circle cx="12" cy="20" r=".6" fill="#2f6bff"/><path d="M4 4l16 16" stroke="#e0523f"/></svg>
+      </span>
+      <span><b>断网可用</b><span>打开过一次后可离线运行</span></span>
+    </div>
+    <div class="feat">
+      <span class="fi">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3L5 13.5h5.5L9.5 21 19 10.5h-5.5z"/></svg>
+      </span>
+      <span><b>即传即读</b><span>边解压边扫描，不占内存</span></span>
+    </div>
+  </div>
+
+  <details class="rv d6" open id="guideBox">
+    <summary>
+      <span class="sic">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7l8-4 8 4v10l-8 4-8-4z"/><path d="M4 7l8 4 8-4"/><path d="M12 11v10"/></svg>
+      </span>
+      怎么导出诊断包（手机三步）
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="dbody">
+      <div class="gstep">
+        <span class="gnum">1</span>
+        <h4>打开辅助触控，把「分析」放进悬浮球</h4>
+        <ol>
+          <li>打开 <b>设置</b> → <b>辅助功能</b> → <b>触控</b> → <b>辅助触控</b>，把最上面的开关<b>打开</b>。屏幕上会多出一个半透明的小圆点，这就是悬浮球。</li>
+          <li>还留在这一页，往下点 <b>自定顶层菜单</b>（有的系统显示「自定顶层菜单…」）。</li>
+          <li>默认有 6 个图标，随便挑一个你平时用不到的，点它，在选项里改成 <b>分析</b>（英文系统叫 Analytics）。菜单里如果没有空位，先点 <b>＋</b> 再选「分析」。</li>
+          <li>点右上角 <b>完成</b>。设置就这一次，以后都不用再弄。</li>
+        </ol>
+        <p class="hint">找不到「分析」这一项？确认系统是 iOS 12 以上；个别系统叫「分析数据」或「Analytics Data」，选意思对的那个就对了。</p>
+      </div>
+
+      <div class="gstep">
+        <span class="gnum">2</span>
+        <h4>点悬浮球 → 点「分析」→ 等它收集完</h4>
+        <ol>
+          <li>点一下屏幕上的<b>悬浮球</b>，在弹出的菜单里点 <b>分析</b>。</li>
+          <li>手机会马上开始收集诊断报告：屏幕顶部（状态栏下面）会浮出 <b>「正在收集数据报告…」</b> 这一类提示，页面会稍微变暗，悬浮球旁边也在转圈，都是正常的——<b>不会关机，也不会清掉你的数据</b>。</li>
+          <li>这期间尽量不要锁屏、别按电源键、别切走，安静等 <b>3~10 分钟</b>（机型和系统版本不同时间不一样）。</li>
+          <li>等到顶部提示变成 <b>「收集完毕 / 已收集完成」</b>，或者提示自己消失，就代表 sysdiagnose 已经生成好了。</li>
+        </ol>
+        <p class="hint">点了「分析」但顶部一直没动静：确认第 1 步里确实把「分析」加进了菜单；再点一次悬浮球 → 分析，重来一遍就好。</p>
+      </div>
+
+      <div class="gstep">
+        <span class="gnum">3</span>
+        <h4>到「分析数据」搜 sys，存进「文件」再回来上传</h4>
+        <ol>
+          <li>打开 <b>设置</b> → <b>隐私与安全性</b> → <b>分析与改进</b> → <b>分析数据</b>。</li>
+          <li>点页面上方的<b>搜索框</b>，输入 <code>sys</code>（小写）。列表按时间倒序排，最新的在最上面，找名字像 <code>sysdiagnose_2026-xx-xx_xx-xx.tar.gz</code> 的那一条。</li>
+          <li>搜出来是空的？说明包还在生成，回第 2 步再等几分钟；也可以先在「分析数据」页往下拉一下、点「显示全部」，条目会刷出来。</li>
+          <li>点那条 <code>sysdiagnose_...</code> → 点右上角的 <b>分享</b> 图标 → 选 <b>存储到「文件」</b> → 存到「我的 iPhone」或「iCloud 云盘」都行。</li>
+          <li>回到本页面 → 点上面的虚线上传框 → 在「文件」里选中刚才那个 <code>sysdiagnose_*.tar.gz</code> → 等它解析完，几十秒到两三分钟就会出 UDID。</li>
+        </ol>
+      </div>
+    </div>
+  </details>
+
+  <details class="rv d6">
+    <summary>
+      <span class="sic">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 9a3 3 0 1 1 4 2.8V14"/><circle cx="12" cy="19" r=".9"/><circle cx="12" cy="12" r="9"/></svg>
+      </span>
+      为什么不能直接传「分析数据」里的 .ips？
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="dbody">
+      <p><code>Analytics-*.ips</code> 只是单条日志，里面只有机型、系统版本和崩溃堆栈，<b>不含</b>设备 UDID，所以解析不出来。</p>
+      <p>真正带 UDID 的是诊断包 <code>sysdiagnose_*.tar.gz</code> 里的 <code>FDRDiagnosticReport.plist</code>。本工具读的就是里面的 <code>LiveInstance</code> 字段，和外面说的「诊断包获取 UDID」是同一个办法。</p>
+    </div>
+  </details>
+
+  <details class="rv d6" id="faqBox">
+    <summary>
+      <span class="sic">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-3.2-6.9"/><path d="M21 4.5V10h-5.5"/></svg>
+      </span>
+      常见问题
+      <svg class="chev" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg>
+    </summary>
+    <div class="dbody">
+      <p><b>提示没找到 UDID？</b>八成传成了单条 .ips 日志。必须是 <code>sysdiagnose_*.tar.gz</code> 整包；如果「分析数据」里搜 <code>sys</code> 什么都没有，就是诊断包还没生成，回第一步那一套：点悬浮球 → 分析，再多等几分钟。</p>
+      <p><b>机型 / 系统要求？</b>要浏览器支持本地解压：iOS 16.4 以上的 Safari、Chrome / Edge 80 以上。系统太旧就先升级再用。</p>
+      <p><b>一个包能读几台？</b>一台。诊断包是本机快照，换机器要在那台机器上重新生成一次。</p>
+      <p><b>文件会被上传吗？</b>不会。页面没有任何后端，解压和读取都在你的浏览器里跑，关掉网页数据就不存在了。</p>
+    </div>
+  </details>
+
+  <footer id="footBox">
+    <div class="fline"></div>
+    <b>北极定制 · 设备工具</b><br>
+    解析全部在你的浏览器里完成，文件不会上传到任何服务器
+  </footer>
+</div>
+
+<script>
+// ===CORE START===
+var UDID_ENGINE = 'r6';
+function udid_makeReader(reader){
+  // 分块队列：读取块按需入队，消费时只移动指针，不做整体扩容/复制
+  var q = [], qlen = 0, done = false;
+  async function pump(){
+    var r = await reader.read();
+    if(r.done){ done = true; return false; }
+    var v = r.value;
+    if(!v || !v.length) return true;
+    q.push(v); qlen += v.length;
+    return true;
+  }
+  async function fill(n){
+    while(qlen < n && !done){
+      if(!(await pump())) break;
+    }
+    return qlen >= n;
+  }
+  async function take(n){
+    if(!(await fill(n))) return null;
+    var out = new Uint8Array(n), off = 0;
+    while(off < n){
+      var c = q[0], t = Math.min(c.length, n - off);
+      out.set(c.subarray(0, t), off);
+      off += t; qlen -= t;
+      if(t === c.length) q.shift(); else q[0] = c.subarray(t);
+    }
+    return out;
+  }
+  async function skip(n){
+    while(n > 0){
+      if(!q.length){
+        if(!(await pump())) return false;
+        continue;
+      }
+      var c = q[0], t = Math.min(c.length, n);
+      n -= t; qlen -= t;
+      if(t === c.length) q.shift(); else q[0] = c.subarray(t);
+    }
+    return true;
+  }
+  return { fill:fill, take:take, skip:skip };
+}
+
+function udid_utf8(bytes){
+  if(typeof TextDecoder !== 'undefined'){
+    try { return new TextDecoder('utf-8').decode(bytes); } catch(e){}
+  }
+  var out = [], i = 0, n = bytes.length;
+  while(i < n){
+    var b = bytes[i++];
+    if(b < 0x80) out.push(b);
+    else if(b >= 0xC0 && b < 0xE0 && i < n) out.push(((b & 0x1F) << 6) | (bytes[i++] & 0x3F));
+    else if(b >= 0xE0 && b < 0xF0 && i + 1 < n) out.push(((b & 0x0F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F));
+    else if(b >= 0xF0 && i + 2 < n){
+      var cp = (((b & 0x07) << 18) | ((bytes[i++] & 0x3F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F)) - 0x10000;
+      out.push(0xD800 + (cp >> 10), 0xDC00 + (cp & 0x3FF));
+    } else out.push(0xFFFD);
+  }
+  var s = '';
+  for(var k = 0; k < out.length; k += 4096){
+    s += String.fromCharCode.apply(null, out.slice(k, k + 4096));
+  }
+  return s;
+}
+
+function udid_cstr(b, off, len){
+  var end = off, max = off + len;
+  while(end < max && b[end] !== 0) end++;
+  return udid_utf8(b.subarray(off, end)).trim();
+}
+
+// UDID 严格校验：老设备 40 位纯十六进制；新设备 8-16 位（00008120-00016CCC3E3B401EB6）
+function udid_validUdID(v){
+  if(!v) return false;
+  v = String(v).trim();
+  return /^[0-9a-fA-F]{40}$/.test(v) || /^[0-9a-fA-F]{8}-[0-9a-fA-F]{8,32}$/.test(v);
+}
+
+// XML plist → 对象
+function udid_xmlPlist(xml){
+  var i = 0, s = xml.indexOf('<plist');
+  i = s >= 0 ? xml.indexOf('>', s) + 1 : 0;
+  var steps = 0;
+  function skipWs(){ while(i < xml.length && /\s/.test(xml[i])) i++; }
+  function tag(){
+    if(++steps > 400000) throw new Error('XML_TOO_LARGE');
+    skipWs();
+    if(xml[i] !== '<') return null;
+    var e = xml.indexOf('>', i);
+    if(e < 0) return null;
+    var t = xml.slice(i + 1, e); i = e + 1;
+    return t;
+  }
+  function text(t){
+    var close = '</' + t + '>', e = xml.indexOf(close, i);
+    if(e < 0){ i = xml.length; return ''; }
+    var v = xml.slice(i, e); i = e + close.length;
+    return v.replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"').replace(/&apos;/g,"'").replace(/&amp;/g,'&');
+  }
+  function val(t){
+    t = String(t).trim();
+    // 自闭合标签必须直接返回空值，否则会把后面兄弟节点的标签吞掉，整棵树错位
+    var selfClose = /\/$/.test(t);
+    if(selfClose) t = t.slice(0, -1).trim();
+    if(t === 'dict'){
+      var o = {};
+      if(selfClose) return o;
+      for(;;){
+        var k = tag();
+        if(!k || k === '/dict') break;
+        if(k === 'key'){ var key = text('key'); var vt = tag(); if(!vt) break; o[key] = val(vt); }
+      }
+      return o;
+    }
+    if(t === 'array'){ var a = []; if(selfClose) return a; for(;;){ var at = tag(); if(!at || at === '/array') break; a.push(val(at)); } return a; }
+    if(t === 'true') return true;
+    if(t === 'false') return false;
+    if(t === 'string' || t === 'date' || t === 'integer' || t === 'real' || t === 'data') return selfClose ? '' : text(t);
+    return null;
+  }
+  var first = tag();
+  return first ? val(first) : null;
+}
+
+// 二进制 plist → 对象
+function udid_bplist(buf){
+  var dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  var t = buf.length - 32;
+  var offsetSize = buf[t+6], refSize = buf[t+7];
+  var numObjects = Number(dv.getBigUint64(t+8));
+  var topObject = Number(dv.getBigUint64(t+16));
+  var tableOffset = Number(dv.getBigUint64(t+24));
+  // 头信息不可信就放弃：损坏/非标准文件里这几个值可能是任意数
+  if(!(numObjects > 0 && numObjects <= 500000) || topObject >= numObjects ||
+     !(tableOffset > 0 && tableOffset < buf.length) || !offsetSize || offsetSize > 8 || !refSize || refSize > 8) return null;
+  function safeLen(n, mult){
+    return (n >= 0 && n * (mult || 1) <= buf.length + 8) ? n : -1;
+  }
+  function rd(off, n){ var v = 0, m = 1; for(var i = 0; i < n; i++){ v += buf[off+i] * m; m *= 256; } return v; }
+  // 缓存：二进制 plist 允许对象互相引用，不缓存会被指数级重复展开（3KB 文件即可撑爆内存）
+  var memo = new Map();
+  function parse(i, depth){
+    if(depth > 60 || i < 0 || i >= numObjects) return null;
+    if(memo.has(i)) return memo.get(i);
+    var off = rd(tableOffset + i*offsetSize, offsetSize);
+    var marker = buf[off], type = marker >> 4, info = marker & 0x0f;
+    var len = info, p = off + 1;
+    if(type === 0) return info === 8 ? false : info === 9 ? true : null;
+    if(type === 1) return rd(p, 1 << info);
+    if(type === 2) return (1 << info) === 4 ? dv.getFloat32(p, false) : dv.getFloat64(p, false);
+    if(type === 3) return new Date(Date.UTC(2001,0,1) + dv.getFloat64(p, false) * 1000);
+    if(type === 6){
+      if(len === 0x0f){ var m = buf[p]; var n = 1 << (m & 0x0f); len = rd(p+1, n); p += 1 + n; }
+      if(safeLen(len, 2) < 0) return null;
+      var s = ''; for(var k = 0; k < len; k++) s += String.fromCharCode((buf[p+k*2] << 8) | buf[p+k*2+1]);
+      return s;
+    }
+    if(type === 4 || type === 5){
+      if(len === 0x0f){ var m2 = buf[p]; var n2 = 1 << (m2 & 0x0f); len = rd(p+1, n2); p += 1 + n2; }
+      if(safeLen(len) < 0) return null;
+      if(type === 4) return buf.subarray(p, p + len);
+      var s2 = ''; for(var k2 = 0; k2 < len; k2++) s2 += String.fromCharCode(buf[p+k2]);
+      return s2;
+    }
+    if(type === 8) return rd(p, info + 1);
+    if(type === 0xA){
+      if(len === 0x0f){ var m3 = buf[p]; var n3 = 1 << (m3 & 0x0f); len = rd(p+1, n3); p += 1 + n3; }
+      if(safeLen(len * Math.max(refSize, 1)) < 0 || len > numObjects) return null;
+      var arr = []; memo.set(i, arr);
+      for(var k3 = 0; k3 < len; k3++) arr.push(parse(rd(p + k3*refSize, refSize), depth+1)); return arr;
+    }
+    if(type === 0xD){
+      if(len === 0x0f){ var m4 = buf[p]; var n4 = 1 << (m4 & 0x0f); len = rd(p+1, n4); p += 1 + n4; }
+      if(safeLen(len * Math.max(refSize, 1) * 2) < 0 || len > numObjects) return null;
+      var o = {}; memo.set(i, o);
+      for(var k4 = 0; k4 < len; k4++){
+        var kr = rd(p + k4*refSize, refSize), vr = rd(p + len*refSize + k4*refSize, refSize);
+        o[String(parse(kr, depth+1))] = parse(vr, depth+1);
+      }
+      return o;
+    }
+    return null;
+  }
+  return parse(topObject, 0);
+}
+
+// 自动识别二进制 / XML 的 plist
+function udid_parseAny(bytes){
+  if(!bytes || bytes.length < 8) return null;
+  if(bytes[0] === 0x62 && bytes[1] === 0x70){
+    try{ return udid_bplist(bytes); }catch(e){ return null; }
+  }
+  try{ return udid_xmlPlist(udid_utf8(bytes)); }catch(e){ return null; }
+}
+
+// 在 plist 对象里收集候选 UDID（只收严格合法的，带权重）
+function udid_collect(obj, bag, path, depth, seen){
+  if(!obj || depth > 14) return;
+  if(typeof obj === 'object'){
+    seen = seen || new WeakSet();
+    if(seen.has(obj)) return;
+    seen.add(obj);
+  }
+  if(Array.isArray(obj)){
+    for(var i = 0; i < obj.length; i++) udid_collect(obj[i], bag, path, depth + 1, seen);
+    return;
+  }
+  if(typeof obj !== 'object') return;
+  for(var k in obj){
+    if(!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    var v = obj[k], p = path ? path + '.' + k : k;
+    if(typeof v === 'string'){
+      if(/^(LiveInstance|UniqueDeviceID|UDID|DeviceUDID)$/i.test(k) && udid_validUdID(v)){
+        // 权重规则基于 FDRDiagnosticReport 的真实结构：
+        // eCfg / fCfg 是设备级 eFuse 配置 → 真 UDID；VerifiedData.<芯片码> 是各芯片组件实例，常见干扰项
+        var w = 3;
+        if(/^UniqueDeviceID$/i.test(k)) w = 10;
+        else if(/^LiveInstance$/i.test(k)){
+          if(/(^|\.)(eCfg|fCfg)\./i.test(p)) w = 10;
+          else if(/^(VerifiedData|FailureData)\.[A-Za-z0-9]+\./i.test(p)) w = 1;
+          else w = 3;
+        }
+        bag.push({ value: v.trim(), key: k, path: p, weight: w });
+      }
+    } else {
+      udid_collect(v, bag, p, depth + 1, seen);
+    }
+  }
+}
+
+// 取序列号 / 机型 / 系统版本，给用户核对用
+function udid_metaOf(obj, meta, depth, seen){
+  if(!obj || depth > 14) return;
+  if(typeof obj === 'object'){
+    seen = seen || new WeakSet();
+    if(seen.has(obj)) return;
+    seen.add(obj);
+  }
+  if(Array.isArray(obj)){
+    for(var i = 0; i < obj.length; i++) udid_metaOf(obj[i], meta, depth + 1, seen);
+    return;
+  }
+  if(typeof obj !== 'object') return;
+  for(var k in obj){
+    if(!Object.prototype.hasOwnProperty.call(obj, k)) continue;
+    var v = obj[k];
+    if(typeof v === 'string' || typeof v === 'number'){
+      if(!meta.serial && /^(SerialNumber|SrNm)$/i.test(k)){
+        var sv = String(v).trim();
+        if(sv && !/^(none|null|n\/a|unknown|-)$/i.test(sv)) meta.serial = sv;
+      }
+      if(!meta.model && /^(ProductType|HWModel|DeviceClass)$/i.test(k)) meta.model = String(v).trim();
+      if(!meta.ios && /^(ProductVersion|OSVersion)$/i.test(k)) meta.ios = String(v).trim();
+    } else {
+      udid_metaOf(v, meta, depth + 1, seen);
+    }
+  }
+}
+
+// 内容嗅探：二进制 plist（bplist）或 XML plist（前 4KB 内有 <plist）
+function udid_sniff(d){
+  if(!d || d.length < 8) return false;
+  if(d[0] === 0x62 && d[1] === 0x70 && d[2] === 0x6c && d[3] === 0x69) return true;
+  var lim = Math.min(d.length, 4096);
+  for(var i = 0; i < lim - 5; i++){
+    if(d[i] === 0x3c && d[i+1] === 0x70 && d[i+2] === 0x6c && d[i+3] === 0x69 && d[i+4] === 0x73 && d[i+5] === 0x74) return true;
+  }
+  return false;
+}
+
+// 文本兜底：结构解析没取到时，按 key 名 + 严格格式在原文里找
+function udid_rawScan(bytes, name, bag){
+  if(!bytes || bytes.length > 6 * 1048576) return false;
+  var t;
+  try{ t = udid_utf8(bytes); }catch(e){ return false; }
+  if(t.indexOf('LiveInstance') < 0 && t.indexOf('UniqueDeviceID') < 0 && t.indexOf('UDID') < 0) return false;
+  var re = /(LiveInstance|UniqueDeviceID|UDID)[^0-9a-fA-F]{0,60}([0-9a-fA-F]{8}-[0-9a-fA-F]{8,32}|[0-9a-fA-F]{40})/g;
+  var m, hit = false;
+  while((m = re.exec(t))){
+    if(udid_validUdID(m[2])){
+      var w = /^UniqueDeviceID$/i.test(m[1]) ? 5 : 1;
+      bag.push({ value: m[2], key: m[1], path: 'text', weight: w, src: name });
+      hit = true;
+    }
+  }
+  return hit;
+}
+
+// 从小体积文本里补序列号 / 机型 / 系统版本（remotectl_dumpstate.txt 这类）
+function udid_metaText(bytes, name, meta){
+  if(!bytes || bytes.length > 2 * 1048576) return;
+  if(!/remotectl|dumpstate|systemversion|deviceinfo/i.test(name)) return;
+  var t;
+  try{ t = udid_utf8(bytes); }catch(e){ return; }
+  var m;
+  if(!meta.serial && (m = t.match(/(?:SerialNumber|SrNm)\s*(?:=>|:)\s*([A-Za-z0-9]{8,16})/))) meta.serial = m[1];
+  if(!meta.model && (m = t.match(/Product ?Type\s*(?:=>|:)\s*([A-Za-z]+\d+,\d+)/))) meta.model = m[1];
+  if(!meta.ios && (m = t.match(/(?:OSVersion|HumanReadableProductVersionString|ProductVersion)\s*(?:=>|:)\s*([0-9]+(?:\.[0-9]+){0,2})/))) meta.ios = m[1];
+}
+
+// 快速字节包含检查，避免为每个大文件都做一次 UTF-8 解码
+function udid_hasAscii(bytes, str){
+  if(!bytes || bytes.length < str.length) return false;
+  var c0 = str.charCodeAt(0), n = str.length, i = -1;
+  while((i = bytes.indexOf(c0, i + 1)) !== -1){
+    if(i + n > bytes.length) return false;
+    var ok = true;
+    for(var j = 1; j < n; j++){ if(bytes[i+j] !== str.charCodeAt(j)){ ok = false; break; } }
+    if(ok) return true;
+  }
+  return false;
+}
+
+// 流式遍历 tar（已解压），收集所有诊断报告里的候选，不占内存
+async function udid_scanTar(reader, onProgress){
+  var r = udid_makeReader(reader);
+  var files = 0, scanned = 0, longName = '', sawTarget = false, bag = [], srcs = [], meta = {}, plists = 0;
+
+  function absorb(bytes, name){
+    var got = false;
+    if(udid_sniff(bytes)){
+      plists++;
+      var local = [];
+      var obj = udid_parseAny(bytes);
+      if(obj){ udid_collect(obj, local, '', 0); udid_metaOf(obj, meta, 0); }
+      if(local.length){
+        for(var i = 0; i < local.length; i++){ local[i].src = local[i].src || name; bag.push(local[i]); }
+        got = true;
+      }
+    }
+    // 结构里没取到，就按文本兜底（.txt / .log 里的 UniqueDeviceID 这类）
+    if(!got && (udid_hasAscii(bytes, 'UniqueDeviceID') || udid_hasAscii(bytes, 'LiveInstance'))){
+      var local2 = [];
+      if(udid_rawScan(bytes, name, local2)){ for(var j = 0; j < local2.length; j++) bag.push(local2[j]); got = true; }
+    }
+    udid_metaText(bytes, name, meta);
+    if(got){ sawTarget = true; srcs.push(name); }
+  }
+
+  for(;;){
+    var h = await r.take(512);
+    if(!h) break;
+
+    var empty = true;
+    for(var i = 0; i < 512; i++){ if(h[i] !== 0){ empty = false; break; } }
+    if(empty) break;                      // 连续 512 字节全 0 = 归档结束
+
+    var hname = udid_cstr(h, 0, 100);
+    var prefix = udid_cstr(h, 345, 155);
+    var size = parseInt(udid_cstr(h, 124, 12), 8);
+    if(isNaN(size) || size < 0) size = 0;
+    var type = String.fromCharCode(h[156]) || '0';
+    var padded = Math.ceil(size / 512) * 512;
+
+    // PAX / GNU 长文件名扩展头
+    if(type === 'x' || type === 'g' || type === 'L'){
+      if(size > 0 && size < 1048576){
+        var metaRaw = await r.take(size);
+        if(metaRaw){
+          var mt = udid_utf8(metaRaw);
+          if(type === 'L'){ longName = mt.split('\u0000')[0].trim(); }
+          else { var pm = mt.match(/(?:^|\n)\d+ path=([^\n]+)/); if(pm) longName = pm[1]; }
+        }
+      }
+      if(size > 0 && !(await r.skip(padded - size))) break;
+      continue;
+    }
+    if(type === 'K'){ if(size > 0 && !(await r.skip(padded))) break; continue; }
+
+    var name = longName || (prefix ? prefix + '/' + hname : hname);
+    longName = '';
+    files++;
+    scanned += size;
+
+    var base = name.split('/').pop();
+    var look = size > 0 && (/\.(plist|xml|json|data|txt|ips)$/i.test(base) ? size < 12 * 1048576 : (/\.log$/i.test(base) && size < 2 * 1048576));
+    if(look){
+      var data = await r.take(size);
+      if(!data) break;
+      absorb(data, name);
+      if(!(await r.skip(padded - size))) break;
+    } else if(size > 0){
+      if(!(await r.skip(padded))) break;
+    }
+    if(onProgress && files % 400 === 0) onProgress(files, scanned);
+  }
+  return { bag: bag, srcs: srcs, meta: meta, sawTarget: sawTarget, files: files, scanned: scanned, plists: plists };
+}
+
+// zip 容器（客户自己打包过的情况）
+async function udid_scanZip(file, onProgress){
+  var size = file.size, tailLen = Math.min(size, 66560);
+  var tail = new Uint8Array(await file.slice(size - tailLen).arrayBuffer());
+  var eocd = -1;
+  for(var i = tail.length - 22; i >= 0; i--){
+    if(tail[i] === 0x50 && tail[i+1] === 0x4b && tail[i+2] === 0x05 && tail[i+3] === 0x06){ eocd = i; break; }
+  }
+  if(eocd < 0) throw new Error('BAD_CONTAINER');
+  var dv = new DataView(tail.buffer, tail.byteOffset);
+  var count = dv.getUint16(eocd + 10, true);
+  var cdSize = dv.getUint32(eocd + 12, true);
+  var cdOff = dv.getUint32(eocd + 16, true);
+  var cd = new Uint8Array(await file.slice(cdOff, cdOff + cdSize).arrayBuffer());
+  var cddv = new DataView(cd.buffer, cd.byteOffset);
+  var p = 0, files = 0, scanned = 0, bag = [], srcs = [], meta = {}, sawTarget = false;
+
+  for(var k = 0; k < count; k++){
+    if(p + 46 > cd.length || cddv.getUint32(p, true) !== 0x02014b50) break;
+    var method = cddv.getUint16(p + 10, true);
+    var csize = cddv.getUint32(p + 20, true);
+    var nlen = cddv.getUint16(p + 28, true);
+    var elen = cddv.getUint16(p + 30, true);
+    var clen = cddv.getUint16(p + 32, true);
+    var lho = cddv.getUint32(p + 42, true);
+    var name = udid_utf8(cd.subarray(p + 46, p + 46 + nlen));
+    p += 46 + nlen + elen + clen;
+    files++;
+    var base = name.split('/').pop();
+    if(!/\.plist$/i.test(base) || !/fdr|diagnostic/i.test(base)) continue;
+
+    var lh = new Uint8Array(await file.slice(lho, lho + 30).arrayBuffer());
+    var ldv = new DataView(lh.buffer, lh.byteOffset);
+    var start = lho + 30 + ldv.getUint16(26, true) + ldv.getUint16(28, true);
+    var raw = new Uint8Array(await file.slice(start, start + csize).arrayBuffer());
+    var bytes = raw;
+    if(method !== 0){
+      bytes = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
+    }
+    scanned += bytes.length;
+    var obj = udid_parseAny(bytes);
+    if(!obj) continue;
+    var local = [];
+    udid_collect(obj, local, '', 0);
+    udid_metaOf(obj, meta, 0);
+    if(local.length){
+      sawTarget = true;
+      for(var j = 0; j < local.length; j++){ local[j].src = name; bag.push(local[j]); }
+      srcs.push(name);
+    }
+    if(onProgress) onProgress(files, scanned);
+  }
+  return { bag: bag, srcs: srcs, meta: meta, sawTarget: sawTarget, files: files, scanned: scanned };
+}
+
+function udid_isTarHeader(h){
+  if(!h || h.length < 512) return false;
+  var magic = '';
+  for(var i = 257; i < 262; i++) magic += String.fromCharCode(h[i]);
+  if(magic === 'ustar') return true;
+  var sz = udid_cstr(h, 124, 12);
+  return /^[0-7]{1,12}$/.test(sz) && h[0] !== 0 && h[0] < 0x7f && h[156] !== 0;
+}
+
+// 汇总候选：严格校验 + 交叉加权，出现冲突就拒绝给结果
+// 机型与 UDID 格式的交叉校验：A12（iPhone11,x / iPad8,x）之后才是 8-16 新格式，之前是 40 位
+// 这条判据不依赖包内结构，所以系统版本怎么改结构都能用
+function udid_genBias(model, value){
+  var newFmt = /^[0-9a-fA-F]{8}-[0-9a-fA-F]{8,32}$/.test(value);
+  var m = /^(iPhone|iPad)(\d+),/.exec(model || '');
+  if(!m) return 0;
+  var gen = parseInt(m[2], 10);
+  var isNew = (m[1] === 'iPhone') ? gen >= 11 : gen >= 8;
+  return isNew === newFmt ? 2 : -2;
+}
+
+function udid_decide(res){
+  var base = { sawTarget: res.sawTarget, files: res.files, scanned: res.scanned, srcs: res.srcs, meta: res.meta || {} };
+  if(!res.bag.length) return base;
+
+  var map = {};
+  for(var i = 0; i < res.bag.length; i++){
+    var c = res.bag[i];
+    var e = map[c.value];
+    if(!e){ e = map[c.value] = { value: c.value, weight: 0, count: 0, best: 0, src: c.src, key: c.key, path: c.path }; }
+    e.weight += c.weight;
+    e.count += 1;
+    if(c.weight > e.best){ e.best = c.weight; e.src = c.src; e.key = c.key; e.path = c.path; }
+  }
+  var list = [];
+  for(var kk in map){ if(Object.prototype.hasOwnProperty.call(map, kk)) list.push(map[kk]); }
+  for(var i2 = 0; i2 < list.length; i2++){
+    list[i2].score = list[i2].weight + udid_genBias(base.meta.model, list[i2].value) * 2;
+  }
+  list.sort(function(a, b){ return (b.score - a.score) || (b.count - a.count); });
+
+  var top = list[0];
+  var tie = list.length > 1 && list[0].score === list[1].score && list[0].count === list[1].count;
+  // 只有组件级证据（VerifiedData 各芯片实例）时不出值，避免把芯片号当 UDID 发出去
+  var weak = top.weight < 6;
+  base.udid = (tie || weak) ? '' : top.value;
+  base.weak = weak;
+  base.ambiguous = list.length > 1 ? list : null;
+  base.tie = tie;
+  base.best = top;
+  base.sawTarget = true;
+  return base;
+}
+
+// 单文件兜底：客户只发来一个 plist / .ips 日志时也能试着读
+async function udid_scanSingle(file){
+  var bytes = new Uint8Array(await file.arrayBuffer());
+  var bag = [], meta = {}, plists = 0;
+  var obj = udid_parseAny(bytes);
+  if(obj){ plists = 1; try{ udid_collect(obj, bag, '', 0); udid_metaOf(obj, meta, 0); }catch(e){} }
+  if(!bag.length){
+    try { udid_rawScan(bytes, file.name, bag); } catch(e){}
+  }
+  if(!meta.serial || !meta.model){
+    try { udid_metaText(bytes, 'remotectl ' + file.name, meta); } catch(e){}
+  }
+  return { bag: bag, srcs: bag.length ? [file.name] : [], meta: meta, sawTarget: bag.length > 0, files: 1, scanned: bytes.length, plists: plists };
+}
+
+async function udid_fromFile(file, onProgress){
+  if(typeof DecompressionStream === 'undefined') throw new Error('BROWSER_OLD');
+  var head = new Uint8Array(await file.slice(0, 512).arrayBuffer());
+  var res = null;
+  if(head[0] === 0x1f && head[1] === 0x8b){
+    res = await udid_scanTar(file.stream().pipeThrough(new DecompressionStream('gzip')).getReader(), onProgress);
+  } else if(head[0] === 0x50 && head[1] === 0x4b){
+    res = await udid_scanZip(file, onProgress);
+  } else if(udid_isTarHeader(head)){
+    res = await udid_scanTar(file.stream().getReader(), onProgress);
+  } else if(file.size <= 16 * 1048576){
+    res = await udid_scanSingle(file);
+  }
+  if(!res) throw new Error('BAD_CONTAINER');
+  return udid_decide(res);
+}
+// ===CORE END===
+
+(function(){
+  var ua = navigator.userAgent || '';
+  if(/MicroMessenger|QQ\/|Weibo|AlipayClient/i.test(ua)){
+    document.getElementById('wxTip').hidden = false;
+  }
+  var drop = document.getElementById('drop');
+  var input = document.getElementById('file');
+  var prog = document.getElementById('prog');
+  var ptxt = document.getElementById('ptxt');
+  var res = document.getElementById('res');
+  var udidEl = document.getElementById('udid');
+  var metaEl = document.getElementById('meta');
+  var errEl = document.getElementById('err');
+  var busy = false, timer = null, t0 = 0, lastInfo = null, lastFile = null;
+
+  function copyText(t){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).catch(fb); return;
+    }
+    fb();
+    function fb(){
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); } catch(e){}
+      document.body.removeChild(ta);
+    }
+  }
+
+  function mb(n){ return (n / 1048576).toFixed(1) + 'MB'; }
+  function showErr(title, tip){
+    var tr = (typeof T === 'function') ? T : function(x){ return x; };
+    errEl.innerHTML = '';
+    var p1 = document.createElement('p'); p1.textContent = tr(title);
+    errEl.appendChild(p1);
+    if(tip){ var p2 = document.createElement('p'); p2.textContent = tr(tip); errEl.appendChild(p2); }
+    // 一键复制排查信息：客户反馈时把这段发给你，就能直接定位
+    var rb = document.createElement('button');
+    rb.type = 'button';
+    rb.className = 'rep';
+    rb.textContent = '复制排查信息';
+    rb.addEventListener('click', function(){
+      var info = lastInfo || {};
+      var cands = [];
+      if(info.ambiguous){
+        for(var i = 0; i < info.ambiguous.length && i < 6; i++){
+          cands.push(info.ambiguous[i].value + '(次数' + info.ambiguous[i].count + ',权重' + info.ambiguous[i].weight + ')');
+        }
+      }
+      var lines = [
+        '【北极定制 UDID 排查信息】',
+        '引擎版本：' + UDID_ENGINE,
+        '页面版本：' + (window.BJ_VERSION || '-'),
+        '文件：' + (lastFile ? (lastFile.name + ' / ' + mb(lastFile.size)) : '-'),
+        '扫描：' + (info.files || 0) + ' 个文件 / ' + mb(info.scanned || 0) + ' / plist ' + (info.plists || 0),
+        '设备信息：' + JSON.stringify(info.meta || {}),
+        '是否见到诊断报告：' + (info.sawTarget ? '是' : '否'),
+        '候选值：' + (cands.join(' | ') || '无'),
+        '错误：' + tr(title) + (tip ? (' / ' + tr(tip)) : ''),
+        '浏览器：' + (navigator.userAgent || '-')
+      ];
+      copyText(lines.join('\n'));
+      rb.textContent = '已复制，发给管理员即可';
+      setTimeout(function(){ rb.textContent = '复制排查信息'; }, 1800);
+    });
+    errEl.appendChild(rb);
+    errEl.classList.add('on');
+  }
+  function reset(){
+    errEl.classList.remove('on');
+    res.classList.remove('on');
+    prog.classList.remove('on');
+    drop.classList.remove('busy');
+    busy = false;
+    if(timer){ clearInterval(timer); timer = null; }
+    input.value = '';
+  }
+
+  function go(file){
+    if(busy || !file) return;
+    reset();
+    lastFile = file;
+    lastInfo = null;
+    if(file.size < 1024){
+      showErr('这个文件只有 ' + file.size + ' 字节，不像是诊断包。', '诊断包通常是 30~200MB 的 sysdiagnose_*.tar.gz。');
+      return;
+    }
+    if(file.size > 8 * 1024 * 1024 * 1024){
+      showErr('文件 ' + mb(file.size) + ' 超过 8GB，不像是诊断包。');
+      return;
+    }
+    busy = true;
+    drop.classList.add('busy');
+    prog.classList.add('on');
+    t0 = Date.now();
+    ptxt.textContent = '正在解压诊断包…（' + mb(file.size) + '）';
+    timer = setInterval(function(){
+      ptxt.textContent = T('正在解压扫描…已用 ') + Math.round((Date.now() - t0) / 1000) + T(' 秒');
+    }, 1000);
+
+    udid_fromFile(file, function(files, scanned){
+      ptxt.textContent = T('已扫 ') + files + T(' 个文件 · ') + mb(scanned) + ' · ' + Math.round((Date.now() - t0) / 1000) + T(' 秒');
+    }).then(function(info){
+      lastInfo = info;
+      reset();
+      if(!info.udid){
+        if(info.weak){
+          showErr('这个包里只有芯片组件的实例号，没有设备级 UDID。',
+            T('为避免把芯片号当成 UDID 给错值，已停止显示。请重新生成一次诊断包（确认已「收集完毕」）再试。'));
+        } else if(info.tie && info.ambiguous && info.ambiguous.length > 1){
+          var names = info.ambiguous.slice(0, 4).map(function(c){ return c.value; }).join(' / ');
+          showErr('包里检测到多个不同的设备 UDID，为避免给错值，已停止显示。',
+            T('候选：') + names + T('。请把原始诊断包发给管理员核对，或重新生成一次诊断包再试。'));
+        } else if(info.sawTarget){
+          showErr('诊断报告里的 UDID 字段没读到。', '可能文件不完整，或系统版本不同，重新生成一次诊断包再试。');
+        } else {
+          showErr('这个包里没找到诊断报告（FDRDiagnosticReport.plist）。', '确认是 sysdiagnose_*.tar.gz 整包，不是 Analytics-*.ips 那种单条日志。');
+        }
+        return;
+      }
+      udidEl.textContent = info.udid;
+      metaEl.innerHTML = '';
+      var mm = info.meta || {};
+      var items = [
+        [T('机型'), mm.model], [T('序列号'), mm.serial], [T('系统'), mm.ios]
+      ];
+      items.forEach(function(it){
+        if(!it[1]) return;
+        var s = document.createElement('span');
+        s.innerHTML = it[0] + ' <b></b>';
+        s.querySelector('b').textContent = it[1];
+        metaEl.appendChild(s);
+      });
+      var vf = document.getElementById('verify');
+      if(vf){
+        vf.hidden = false;
+        vf.innerHTML = T('格式校验通过 · 取值字段 ') + '<b>' + (info.best && info.best.key ? info.best.key : 'LiveInstance') + '</b>'
+          + T(' · 命中 ') + (info.best ? info.best.count : 1) + T(' 次')
+          + (info.ambiguous
+              ? '<small>' + T('提示：包内还出现过其它候选，已按权重取最高的一项。若与实机不符，请重新生成诊断包。') + '</small>'
+              : '<small>' + T('核对方式：设置 → 通用 → 关于本机，对比上面的序列号是否一致。') + '</small>');
+      }
+      res.classList.add('on');
+    }).catch(function(e){
+      reset();
+      if(e && e.message === 'BROWSER_OLD'){
+        showErr('这个浏览器不支持本地解压。', 'iOS 16.4+ 的 Safari、Chrome/Edge 80+ 可以用，系统太旧请先升级。');
+      } else if(e && e.message === 'BAD_CONTAINER'){
+        showErr('这不是一个诊断包。', '需要 sysdiagnose_*.tar.gz 整包（zip 或解压后的 tar 也支持），不是单条 .ips 日志或图片。');
+      } else {
+        showErr(T('解析失败：') + (e && e.message ? e.message : T('未知错误')), '如果文件不是 .tar.gz，请重新生成诊断包。');
+      }
+    });
+  }
+
+  drop.addEventListener('click', function(){ if(!busy) input.click(); });
+  input.addEventListener('change', function(){ if(input.files && input.files[0]) go(input.files[0]); });
+  ['dragenter','dragover'].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add('on'); });
+  });
+  ['dragleave','drop'].forEach(function(ev){
+    drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove('on'); });
+  });
+  drop.addEventListener('drop', function(e){
+    var f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+    if(f) go(f);
+  });
+
+  document.getElementById('again').addEventListener('click', reset);
+
+  // 离线缓存：首次联网打开后，断网也能继续用
+  if('serviceWorker' in navigator && location.protocol === 'https:'){
+    navigator.serviceWorker.register('./sw.js').catch(function(){});
+  }
+  // 页脚显示引擎版本：客户报问题时能确认是不是最新版
+  window.BJ_VERSION = UDID_ENGINE;
+  try{
+    var footBox = document.getElementById('footBox');
+    if(footBox && !document.getElementById('engLine')){
+      var el = document.createElement('div');
+      el.id = 'engLine';
+      el.style.cssText = 'margin-top:7px;font-size:11px;opacity:.5;letter-spacing:.4px';
+      el.textContent = '解析引擎 ' + UDID_ENGINE;
+      footBox.appendChild(el);
+    }
+  }catch(e){}
+  document.getElementById('copy').addEventListener('click', function(){
+    var t = udidEl.textContent, btn = this;
+    function ok(){ btn.textContent = T('已复制'); setTimeout(function(){ btn.textContent = T('复制 UDID'); }, 1500); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(t).then(ok, fallback);
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = t; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); ok(); } catch(e){}
+      document.body.removeChild(ta);
+    }
+  });
+})();
+</script>
+
+<script>
+/* BJ_I18N */
+(function () {
+  var ZH = 'zh-CN', EN = 'en', JA = 'ja';
+
+  // ---------- 文案字典：键 = 中文原文，值 = 对应翻译 ----------
+  var S = {
+    '准备中…': { en: 'Preparing…', ja: '準備中…' },
+    '正在解压诊断包…': { en: 'Decompressing archive…', ja: 'アーカイブを展開中…' },
+    '正在解压扫描…已用 ': { en: 'Scanning… elapsed ', ja: 'スキャン中… 経過 ' },
+    '已扫 ': { en: 'Scanned ', ja: 'スキャン済み ' },
+    ' 个文件 · ': { en: ' files · ', ja: ' ファイル · ' },
+    ' 秒': { en: 's', ja: ' 秒' },
+    '机型': { en: 'Model', ja: 'モデル' },
+    '序列号': { en: 'Serial', ja: 'シリアル番号' },
+    '系统': { en: 'iOS', ja: 'iOS' },
+    '格式校验通过 · 取值字段 ': { en: 'Format verified · field ', ja: '形式チェック済み · 取得項目 ' },
+    ' · 命中 ': { en: ' · matched ', ja: ' · 一致 ' },
+    ' 次': { en: 'x', ja: ' 回' },
+    '提示：包内还出现过其它候选，已按权重取最高的一项。若与实机不符，请重新生成诊断包。': {
+      en: 'Note: other candidates were found; the highest-weighted one is shown. If it does not match the device, regenerate the archive.',
+      ja: '注意：他の候補も検出されました。重みが最も高い値を表示しています。実機と違う場合は診断パッケージを再生成してください。'
+    },
+    '核对方式：设置 → 通用 → 关于本机，对比上面的序列号是否一致。': {
+      en: 'Verify: Settings → General → About, compare the serial number above.',
+      ja: '確認方法：設定 → 一般 → 情報 でシリアル番号を照合してください。'
+    },
+    '诊断报告里的 UDID 字段没读到。': { en: 'The UDID field was not found in the report.', ja: 'レポートに UDID フィールドがありません。' },
+    '可能文件不完整，或系统版本不同，重新生成一次诊断包再试。': {
+      en: 'The file may be incomplete or the iOS version differs. Regenerate the archive and try again.',
+      ja: 'ファイルが不完全か、iOS バージョンが異なる可能性があります。再生成してお試しください。'
+    },
+    '这个包里没找到诊断报告（FDRDiagnosticReport.plist）。': {
+      en: 'No diagnostic report (FDRDiagnosticReport.plist) found in this archive.',
+      ja: 'このアーカイブに診断レポート（FDRDiagnosticReport.plist）が見つかりません。'
+    },
+    '确认是 sysdiagnose_*.tar.gz 整包，不是 Analytics-*.ips 那种单条日志。': {
+      en: 'Make sure it is the whole sysdiagnose_*.tar.gz, not a single Analytics-*.ips log.',
+      ja: 'sysdiagnose_*.tar.gz の完全なパッケージを選んでください（Analytics-*.ips 単体は不可）。'
+    },
+    '包里检测到多个不同的设备 UDID，为避免给错值，已停止显示。': {
+      en: 'Multiple different device UDIDs detected. Output stopped to avoid a wrong value.',
+      ja: '複数の異なる UDID が検出されたため、誤値を避けるため表示を停止しました。'
+    },
+    '候选：': { en: 'Candidates: ', ja: '候補：' },
+    '。请把原始诊断包发给管理员核对，或重新生成一次诊断包再试。': {
+      en: '. Send the original archive to the administrator, or regenerate it and try again.',
+      ja: '。元の診断パッケージを管理者に送るか、再生成してお試しください。'
+    },
+    '这个浏览器不支持本地解压。': { en: 'This browser cannot decompress locally.', ja: 'このブラウザはローカル展開に対応していません。' },
+    'iOS 16.4+ 的 Safari、Chrome/Edge 80+ 可以用，系统太旧请先升级。': {
+      en: 'Use Safari 16.4+ or Chrome/Edge 80+. Please update your system.',
+      ja: 'Safari 16.4+ または Chrome/Edge 80+ をご利用ください。'
+    },
+    '这不是一个诊断包。': { en: 'This is not a diagnostic archive.', ja: 'これは診断パッケージではありません。' },
+    '需要 sysdiagnose_*.tar.gz 整包（zip 或解压后的 tar 也支持），不是单条 .ips 日志或图片。': {
+      en: 'A full sysdiagnose_*.tar.gz is required (zip or extracted tar also works), not a single .ips log or image.',
+      ja: 'sysdiagnose_*.tar.gz の完全なパッケージが必要です（zip や展開済み tar も可）。'
+    },
+    '解析失败：': { en: 'Parse failed: ', ja: '解析に失敗：' },
+    '如果文件不是 .tar.gz，请重新生成诊断包。': {
+      en: 'If the file is not .tar.gz, regenerate the archive.',
+      ja: 'ファイルが .tar.gz でない場合は再生成してください。'
+    },
+    '已复制': { en: 'Copied', ja: 'コピーしました' },
+    '未知错误': { en: 'unknown error', ja: '不明なエラー' },
+    '复制 UDID': { en: 'Copy UDID', ja: 'UDID をコピー' },
+    '再读一台': { en: 'Read another', ja: '別の端末を読み取る' },
+    '已读出 UDID': { en: 'UDID found', ja: 'UDID を取得しました' },
+    '当前是微信/QQ 内置浏览器，选文件会失败。请点右上角「···」→「在浏览器打开」，再用 Safari 或 Chrome 打开本页。': {
+      en: 'You are inside WeChat/QQ browser where file picking fails. Tap ··· → "Open in browser", then use Safari or Chrome.',
+      ja: 'WeChat/QQ 内蔵ブラウザではファイル選択に失敗します。右上の「···」→「ブラウザで開く」から Safari か Chrome で開いてください。'
+    },
+    '点这里选诊断包': { en: 'Tap to select the archive', ja: 'タップしてパッケージを選択' }
+  };
+
+  window.__tr = function (text) {
+    var cur = window.__lang || ZH;
+    if (cur === ZH) return text;
+    var e = S[text];
+    return e && e[cur] ? e[cur] : text;
+  };
+  if (typeof window.T !== 'function') window.T = window.__tr;
+
+  // ---------- 整块内容（英文 / 日文） ----------
+  var BLOCKS = {
+    en: {
+      hero:
+        '<span class="kicker">iOS · UDID LOCAL PARSE</span>' +
+        '<h1>No computer needed<br><span class="grad">Read the device UDID in 3 steps</span></h1>' +
+        '<p class="sub">Drop an iPhone diagnostic archive here. Everything is decompressed and parsed inside your browser and the UDID appears in seconds. Files never leave your phone.</p>' +
+        '<div class="badges"><span class="badge">No upload</span><span class="badge"><b>100%</b> local</span><span class="badge">Works offline</span></div>',
+      drop: '<span class="badge">' , dropT: 'Tap to select the archive',
+      dropS: 'Choose <em>sysdiagnose_....tar.gz</em> (usually 30–200MB)<br>You can also drag the file here on desktop',
+      steps:
+        '<div class="step"><span class="n">1</span><b>Get the archive</b><span>AssistiveTouch</span></div>' +
+        '<div class="step"><span class="n">2</span><b>Parse locally</b><span>No network</span></div>' +
+        '<div class="step"><span class="n">3</span><b>Get the UDID</b><span>One tap copy</span></div>',
+      feats:
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3.5v5.2c0 4.4-3 8.2-7.5 9.3-4.5-1.1-7.5-4.9-7.5-9.3V6.5z"/></svg></span><div><b>Zero upload</b><span>Nothing is sent to any server</span></div></div>' +
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16.5a5 5 0 0 1 4 0"/><circle cx="12" cy="20" r=".6"/></svg></span><div><b>Works offline</b><span>Open once, then use without network</span></div></div>' +
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3L5 13.5h5.5L9.5 21 19 10.5h-5.5z"/></svg></span><div><b>Instant result</b><span>Streams while decompressing</span></div></div>',
+      guideTitle: 'How to export the archive (3 steps)',
+      guide:
+        '<div class="gstep"><span class="gnum">1</span><h4>Turn on AssistiveTouch and add “Analytics” to the floating button</h4><ol>' +
+        '<li>Open <b>Settings</b> → <b>Accessibility</b> → <b>Touch</b> → <b>AssistiveTouch</b> and turn the switch on. A translucent dot appears on screen.</li>' +
+        '<li>On the same page tap <b>Custom Top Level Menu</b>.</li>' +
+        '<li>Pick any icon you do not use, change it to <b>Analytics</b>. If there is no free slot, tap <b>+</b> first.</li>' +
+        '<li>Tap <b>Done</b>. You only need to do this once.</li></ol>' +
+        '<p class="hint">Cannot find “Analytics”? It requires iOS 12+. Some systems call it “Analytics Data”.</p></div>' +
+        '<div class="gstep"><span class="gnum">2</span><h4>Tap the floating button → Analytics → wait for it to finish</h4><ol>' +
+        '<li>Tap the floating dot and choose <b>Analytics</b>.</li>' +
+        '<li>A banner such as <b>“Collecting diagnostic data…”</b> appears at the top. Your data is not deleted and the phone will not restart.</li>' +
+        '<li>Do not lock the screen or switch apps. Wait <b>3–10 minutes</b>.</li>' +
+        '<li>When the banner changes to <b>“Collected”</b> or disappears, the sysdiagnose is ready.</li></ol>' +
+        '<p class="hint">Nothing happens? Make sure “Analytics” was really added in step 1, then try again.</p></div>' +
+        '<div class="gstep"><span class="gnum">3</span><h4>Open “Analytics Data”, search for sys, save to Files, then upload</h4><ol>' +
+        '<li><b>Settings</b> → <b>Privacy &amp; Security</b> → <b>Analytics &amp; Improvements</b> → <b>Analytics Data</b>.</li>' +
+        '<li>Type <code>sys</code> in the search box. The newest entry is on top, named like <code>sysdiagnose_2026-xx-xx_xx-xx.tar.gz</code>.</li>' +
+        '<li>Tap it → <b>Share</b> → <b>Save to Files</b>.</li>' +
+        '<li>Come back here, tap the upload box and pick that file. The UDID appears in seconds.</li></ol></div>',
+      faqTitle: 'FAQ',
+      faq:
+        '<p><b>UDID not found?</b> You probably uploaded a single .ips log. It must be the whole <code>sysdiagnose_*.tar.gz</code>.</p>' +
+        '<p><b>Why not the .ips file?</b> It only contains the model, iOS version and a crash stack — no UDID. The UDID lives in <code>FDRDiagnosticReport.plist</code> inside the sysdiagnose.</p>' +
+        '<p><b>Multiple candidates?</b> To avoid a wrong value the tool refuses to guess. Verify the serial number against Settings → General → About.</p>',
+      foot: '<div class="fline"></div><b>Polar Custom · UDID Tool</b><br>All parsing happens in your browser. Files are never uploaded.',
+      setTitle: 'Settings', themeTitle: 'Appearance', themeLight: 'Light', themeDark: 'Dark', themeAuto: 'System',
+      langTitle: 'Language', langAuto: 'Auto (system)', aboutTitle: 'About & Legal',
+      dnote: 'The first visit follows your system language. Your choice is remembered.',
+      about:
+        '<p><b>Polar Custom · UDID Tool</b><br>Made by <b>北极喵 喵大王</b>. Version 1.2</p>' +
+        '<p>This tool parses iOS diagnostic archives locally in your browser to read the device UDID. All processing stays on your device; no data is uploaded or stored.</p>' +
+        '<p><b>Usage terms:</b> provided for personal learning and device management only. <b>Reselling, paid distribution, rebranding or any commercial use is prohibited.</b> Do not use it for illegal purposes.</p>' +
+        '<p><b>Disclaimer:</b> the tool is provided “as is”. Results depend on the archive produced by iOS; the author is not liable for any loss caused by use of this tool.</p>',
+      poweredBy: 'Local only'
+    },
+    ja: {
+      hero:
+        '<span class="kicker">iOS · UDID LOCAL PARSE</span>' +
+        '<h1>パソコン不要<br><span class="grad">3 ステップで UDID を取得</span></h1>' +
+        '<p class="sub">iPhone の診断パッケージを入れるだけ。ブラウザ内で展開・解析し、数秒で UDID を表示します。ファイルは端末から出ません。</p>' +
+        '<div class="badges"><span class="badge">アップロードなし</span><span class="badge"><b>100%</b> ローカル</span><span class="badge">オフライン可</span></div>',
+      dropT: 'タップしてパッケージを選択',
+      dropS: '<em>sysdiagnose_....tar.gz</em> を選択（通常 30〜200MB）<br>パソコンではドラッグ＆ドロップも可',
+      steps:
+        '<div class="step"><span class="n">1</span><b>診断パッケージ</b><span>AssistiveTouch</span></div>' +
+        '<div class="step"><span class="n">2</span><b>ローカル解析</b><span>通信なし</span></div>' +
+        '<div class="step"><span class="n">3</span><b>UDID 取得</b><span>ワンタップでコピー</span></div>',
+      feats:
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7.5 3.5v5.2c0 4.4-3 8.2-7.5 9.3-4.5-1.1-7.5-4.9-7.5-9.3V6.5z"/></svg></span><div><b>送信ゼロ</b><span>サーバーに送信しません</span></div></div>' +
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5a15 15 0 0 1 18 0"/><path d="M6.5 12.5a10 10 0 0 1 11 0"/><path d="M10 16.5a5 5 0 0 1 4 0"/><circle cx="12" cy="20" r=".6"/></svg></span><div><b>オフライン対応</b><span>一度開けば通信不要</span></div></div>' +
+        '<div class="feat"><span class="fi"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#2f6bff" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M13.5 3L5 13.5h5.5L9.5 21 19 10.5h-5.5z"/></svg></span><div><b>すぐに結果</b><span>展開しながら解析</span></div></div>',
+      guideTitle: '診断パッケージの書き出し方（3 ステップ）',
+      guide:
+        '<div class="gstep"><span class="gnum">1</span><h4>AssistiveTouch をオンにして「Analytics」を追加</h4><ol>' +
+        '<li><b>設定</b> → <b>アクセシビリティ</b> → <b>タッチ</b> → <b>AssistiveTouch</b> をオンにします。</li>' +
+        '<li>同じ画面で <b>最上位メニューをカスタマイズ</b> をタップ。</li>' +
+        '<li>使っていないアイコンを 1 つ選び、<b>Analytics</b> に変更します。空きが無ければ <b>＋</b> をタップ。</li>' +
+        '<li><b>完了</b> をタップ。設定は 1 回だけで OK です。</li></ol>' +
+        '<p class="hint">「Analytics」が見つからない場合は iOS 12 以上が必要です。</p></div>' +
+        '<div class="gstep"><span class="gnum">2</span><h4>フローティングボタン → Analytics → 完了まで待つ</h4><ol>' +
+        '<li>フローティングボタンをタップし <b>Analytics</b> を選択。</li>' +
+        '<li>上部に <b>「診断データを収集中…」</b> のような表示が出ます。データは消去されません。</li>' +
+        '<li>画面ロックやアプリ切替をせず <b>3〜10 分</b> 待ちます。</li>' +
+        '<li>表示が <b>「収集完了」</b> になるか消えれば準備完了です。</li></ol>' +
+        '<p class="hint">反応が無い場合は、手順 1 で追加できているか確認してください。</p></div>' +
+        '<div class="gstep"><span class="gnum">3</span><h4>「Analytics データ」で sys を検索し、ファイルに保存して読み込む</h4><ol>' +
+        '<li><b>設定</b> → <b>プライバシーとセキュリティ</b> → <b>解析および改善</b> → <b>Analytics データ</b>。</li>' +
+        '<li>検索欄に <code>sys</code> と入力。最新が先頭にあり、<code>sysdiagnose_…tar.gz</code> という名前です。</li>' +
+        '<li>項目をタップ → <b>共有</b> → <b>ファイルに保存</b>。</li>' +
+        '<li>このページに戻り、上の枠からそのファイルを選択すると UDID が表示されます。</li></ol></div>',
+      faqTitle: 'よくある質問',
+      faq:
+        '<p><b>UDID が出ない？</b> 単体の .ips ログを選んでいる可能性があります。<code>sysdiagnose_*.tar.gz</code> 全体が必要です。</p>' +
+        '<p><b>なぜ .ips ではだめ？</b> 機種・iOS バージョン・クラッシュ情報のみで UDID を含みません。UDID は sysdiagnose 内の <code>FDRDiagnosticReport.plist</code> にあります。</p>' +
+        '<p><b>候補が複数？</b> 誤値を避けるため推測しません。設定 → 一般 → 情報 のシリアル番号と照合してください。</p>',
+      foot: '<div class="fline"></div><b>Polar Custom · UDID Tool</b><br>解析はすべてブラウザ内で完結します。ファイルは送信されません。',
+      setTitle: '設定', themeTitle: '外観', themeLight: 'ライト', themeDark: 'ダーク', themeAuto: 'システム',
+      langTitle: '言語', langAuto: '自動（システム）', aboutTitle: 'このアプリについて',
+      dnote: '初回はシステム言語に合わせます。選択は記憶されます。',
+      about:
+        '<p><b>Polar Custom · UDID Tool</b><br>制作：<b>北极喵 喵大王</b> · バージョン 1.2</p>' +
+        '<p>本ツールは iOS の診断パッケージをブラウザ内で解析し、UDID を表示します。データは送信・保存されません。</p>' +
+        '<p><b>利用条件：</b>個人の学習および端末管理のみ。転売・有償配布・再ブランド化などの商用利用は禁止します。</p>' +
+        '<p><b>免責：</b>本ツールは現状のまま提供されます。利用により生じた損害について作者は責任を負いません。</p>',
+      poweredBy: 'ローカルのみ'
+    }
+  };
+
+  // ---------- 主题 ----------
+  function sysDark() { return window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches; }
+  function applyTheme(mode) {
+    var dark = mode === 'dark' || (mode === 'system' && sysDark());
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0a0f1a' : '#eef4ff');
+    try { localStorage.setItem('bj_theme', mode); } catch (e) {}
+    window.__themeMode = mode;
+    var nodes = document.querySelectorAll('[data-theme-opt]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.toggle('on', nodes[i].getAttribute('data-theme-opt') === mode);
+    }
+  }
+  var savedTheme = 'system';
+  try { savedTheme = localStorage.getItem('bj_theme') || 'system'; } catch (e) {}
+  applyTheme(savedTheme);
+  if (window.matchMedia) {
+    try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { if (window.__themeMode === 'system') applyTheme('system'); }); } catch (e) {}
+  }
+  window.__applyTheme = applyTheme;
+
+  // ---------- 语言 ----------
+  var zhCache = {};
+  function captureZh() {
+    ['heroBox', 'stepsBox', 'featsBox', 'guideBox', 'faqBox', 'footBox', 'dropT', 'dropS'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) zhCache[id] = el.innerHTML;
+    });
+  }
+
+  function detectLang() {
+    var saved = '';
+    try { saved = localStorage.getItem('bj_lang') || ''; } catch (e) {}
+    if (saved) return saved;
+    var n = (navigator.language || navigator.userLanguage || 'zh').toLowerCase();
+    if (n.indexOf('zh') === 0) return ZH;
+    if (n.indexOf('ja') === 0) return JA;
+    return EN;
+  }
+
+  function applyLang(lang) {
+    window.__lang = lang;
+    var b = BLOCKS[lang];
+    var ids = ['heroBox', 'stepsBox', 'featsBox', 'footBox'];
+    if (lang === ZH || !b) {
+      document.getElementById('heroBox').innerHTML = zhCache.heroBox;
+      document.getElementById('stepsBox').innerHTML = zhCache.stepsBox;
+      document.getElementById('featsBox').innerHTML = zhCache.featsBox;
+      document.getElementById('footBox').innerHTML = zhCache.footBox;
+      document.getElementById('dropT').innerHTML = zhCache.dropT;
+      document.getElementById('dropS').innerHTML = zhCache.dropS;
+    } else {
+      document.getElementById('heroBox').innerHTML = b.hero;
+      document.getElementById('stepsBox').innerHTML = b.steps;
+      document.getElementById('featsBox').innerHTML = b.feats;
+      document.getElementById('footBox').innerHTML = b.foot;
+      document.getElementById('dropT').textContent = b.dropT;
+      document.getElementById('dropS').innerHTML = b.dropS;
+    }
+    // 折叠块标题与正文
+    var guide = document.getElementById('guideBox');
+    if (guide) {
+      var gs = guide.querySelector('summary');
+      var gtxt = gs.querySelector('.gtxt');
+      if (gtxt) gtxt.textContent = (lang === ZH || !b) ? '怎么导出诊断包（手机三步）' : b.guideTitle;
+      var gbody = guide.querySelector('.dbody');
+      if (gbody) {
+        if (lang === ZH || !b) gbody.innerHTML = zhCache.guideBody;
+        else gbody.innerHTML = b.guide;
+      }
+    }
+    var faq = document.getElementById('faqBox');
+    if (faq) {
+      var fs = faq.querySelector('summary');
+      var ftxt = fs.querySelector('.gtxt');
+      if (ftxt) ftxt.textContent = (lang === ZH || !b) ? '常见问题' : b.faqTitle;
+      var fbody = faq.querySelector('.dbody');
+      if (fbody) {
+        if (lang === ZH || !b) fbody.innerHTML = zhCache.faqBody;
+        else fbody.innerHTML = b.faq;
+      }
+    }
+    // 顶部按钮
+    var ll = document.getElementById('langLabel');
+    if (ll) ll.textContent = lang === ZH ? '中文' : lang === JA ? '日本語' : 'EN';
+    var sl = document.getElementById('setLabel');
+    if (sl) sl.textContent = (lang === ZH || !b) ? '设置' : b.setTitle;
+    var okT = document.getElementById('okTitle');
+    if (okT) okT.textContent = window.__tr('已读出 UDID');
+    var cbtn = document.getElementById('copy');
+    if (cbtn) cbtn.textContent = window.__tr('复制 UDID');
+    var abtn = document.getElementById('again');
+    if (abtn) abtn.textContent = window.__tr('再读一台');
+    var wx = document.getElementById('wxText');
+    if (wx) wx.textContent = window.__tr('当前是微信/QQ 内置浏览器，选文件会失败。请点右上角「···」→「在浏览器打开」，再用 Safari 或 Chrome 打开本页。');
+    try { localStorage.setItem('bj_lang', lang); } catch (e) {}
+    var nodes = document.querySelectorAll('[data-lang-opt]');
+    for (var i = 0; i < nodes.length; i++) {
+      nodes[i].classList.toggle('on', nodes[i].getAttribute('data-lang-opt') === lang);
+    }
+    document.documentElement.setAttribute('lang', lang === ZH ? 'zh-CN' : lang);
+  }
+
+  function boot() {
+    // 缓存中文原文
+    ['heroBox', 'stepsBox', 'featsBox', 'footBox', 'dropT', 'dropS'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) zhCache[id] = el.innerHTML;
+    });
+    var guide = document.getElementById('guideBox');
+    if (guide) {
+      var gs = guide.querySelector('summary');
+      var t = document.createElement('span');
+      t.className = 'gtxt';
+      t.textContent = gs.textContent.trim();
+      var chev = gs.querySelector('.chev');
+      if (chev) gs.insertBefore(t, chev);
+      zhCache.guideBody = guide.querySelector('.dbody').innerHTML;
+    }
+    var faq = document.getElementById('faqBox');
+    if (faq) {
+      var fs = faq.querySelector('summary');
+      var t2 = document.createElement('span');
+      t2.className = 'gtxt';
+      t2.textContent = fs.textContent.trim();
+      var chev2 = fs.querySelector('.chev');
+      if (chev2) fs.insertBefore(t2, chev2);
+      zhCache.faqBody = faq.querySelector('.dbody').innerHTML;
+    }
+    buildPanel();
+    applyLang(detectLang());
+    paintPanel();
+    applyTheme(window.__themeMode || 'system');
+  }
+
+  // ---------- 设置面板 ----------
+  function buildPanel() {
+    var mask = document.createElement('div');
+    mask.className = 'mask';
+    mask.id = 'mask';
+    var d = document.createElement('aside');
+    d.className = 'drawer';
+    d.id = 'drawer';
+    d.innerHTML =
+      '<div class="dhead"><b id="drawerTitle">设置</b><button class="dclose" id="drawerClose" aria-label="close">×</button></div>' +
+      '<div class="dsec"><div class="dt">外观</div>' +
+      '<div class="seg">' +
+      '<button data-theme-opt="light">浅色</button>' +
+      '<button data-theme-opt="dark">深色</button>' +
+      '<button data-theme-opt="system">跟随系统</button>' +
+      '</div></div>' +
+      '<div class="dsec"><div class="dt">语言</div>' +
+      '<div class="langs">' +
+      '<button data-lang-opt="zh-CN">简体中文</button>' +
+      '<button data-lang-opt="en">English</button>' +
+      '<button data-lang-opt="ja">日本語</button>' +
+      '</div><p class="dnote" id="dnote">首次打开会按系统语言自动选择，之后记住你的选择。</p></div>' +
+      '<div class="dsec"><div class="dt">关于与声明</div><div class="about" id="aboutBox"></div></div>';
+    document.body.appendChild(mask);
+    document.body.appendChild(d);
+
+    d.querySelectorAll('[data-theme-opt]').forEach(function (b) {
+      b.addEventListener('click', function () { applyTheme(b.getAttribute('data-theme-opt')); });
+    });
+    d.querySelectorAll('[data-lang-opt]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        applyLang(b.getAttribute('data-lang-opt'));
+        paintPanel();
+      });
+    });
+    mask.addEventListener('click', closePanel);
+    d.querySelector('#drawerClose').addEventListener('click', closePanel);
+    var bs = document.getElementById('btnSet');
+    if (bs) bs.addEventListener('click', openPanel);
+    var bl = document.getElementById('btnLang');
+    if (bl) bl.addEventListener('click', function () {
+      var order = ['zh-CN', 'en', 'ja'];
+      var cur = window.__lang || ZH;
+      var next = order[(order.indexOf(cur) + 1) % order.length];
+      applyLang(next);
+      paintPanel();
+    });
+  }
+  function paintPanel() {
+    var lang = window.__lang || ZH, b = BLOCKS[lang];
+    var t = (lang === ZH || !b);
+    document.getElementById('drawerTitle').textContent = t ? '设置' : b.setTitle;
+    var dts = document.querySelectorAll('.dsec .dt');
+    if (dts.length >= 3) {
+      dts[0].textContent = t ? '外观' : b.themeTitle;
+      dts[1].textContent = t ? '语言' : b.langTitle;
+      dts[2].textContent = t ? '关于与声明' : b.aboutTitle;
+    }
+    var seg = document.querySelectorAll('.seg button');
+    if (seg.length === 3) {
+      seg[0].textContent = t ? '浅色' : b.themeLight;
+      seg[1].textContent = t ? '深色' : b.themeDark;
+      seg[2].textContent = t ? '跟随系统' : b.themeAuto;
+    }
+    var dn = document.getElementById('dnote');
+    if (dn) dn.textContent = t ? '首次打开会按系统语言自动选择，之后记住你的选择。' : b.dnote;
+    var ab = document.getElementById('aboutBox');    if (ab) {
+      ab.innerHTML = t
+        ? '<p><b>北极定制 · UDID 查询</b><br>由 <b>北极喵 喵大王</b> 制作 · 版本 1.2</p>' +
+          '<p>本工具在浏览器本地解析 iOS 诊断包，读取设备 UDID。全部处理都在你的设备上完成，不上传、不留存任何文件。</p>' +
+          '<p><b>使用条款：</b>仅供个人学习与设备管理使用。<b>禁止转售、禁止付费分发、禁止去掉署名后二次发布，禁止任何形式的商业牟利。</b>违者必究。</p>' +
+          '<p><b>免责声明：</b>本工具按「现状」提供，解析结果取决于 iOS 生成的诊断包；因使用本工具造成的任何损失，作者不承担责任。</p>'
+        : b.about;
+    }
+  }
+  function openPanel() {
+    paintPanel();
+    document.getElementById('drawer').classList.add('open');
+    document.getElementById('mask').classList.add('on');
+  }
+  function closePanel() {
+    document.getElementById('drawer').classList.remove('open');
+    document.getElementById('mask').classList.remove('on');
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+
+</script>
+</body>
+</html>
